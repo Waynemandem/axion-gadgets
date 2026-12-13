@@ -10,12 +10,12 @@ type Props = { params: Promise<{ slug: string }> };
 async function getPost(slug: string) {
   const supabase = await createClient();
   const { data, error } = await supabase
-    .from("products")
+    .from("posts")
     .select("*")
     .eq("slug", slug)
     .eq("published", true)
     .maybeSingle();
-  if (error) console.error("getProduct failed:", slug, error.message);
+  if (error) console.error("getPost failed:", slug, error.message);
   return data;
 }
 
