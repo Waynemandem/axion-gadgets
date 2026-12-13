@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { DELIVERY_ZONES } from "@/lib/delivery";
+import { POLICY } from "@/lib/policy";
 
 type Props = {
   product: {
@@ -43,86 +45,120 @@ function wrap(
   return lines.slice(0, maxLines);
 }
 
+const W = 1080;
+const H = 1920;
+const YELLOW = "#ffc400";
+const BLACK = "#111111";
+const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+
+// "Oyo (Ibadan)" becomes "Ibadan"
+const AREAS = DELIVERY_ZONES.map(
+  (z) => z.label.match(/\((.+)\)/)?.[1] ?? z.label
+).join(", ");
+
+// Draw a photo scaled around the centre of the top area
+function place(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  height: number,
+  scale: number
+) {
+  const w = img.width * scale;
+  const h = img.height * scale;
+  ctx.drawImage(img, (W - w) / 2, (height - h) / 2, w, h);
+}
+
+function drawPhoto(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  height: number
+) {
+  const cover = Math.max(W / img.width, height / img.height);
+  const contain = Math.min(W / img.width, height / img.height);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, W, height);
+  ctx.clip();
+  ctx.fillStyle = BLACK;
+  ctx.fillRect(0, 0, W, height);
+
+  // Fill the space if that only trims the edges. Otherwise show the whole
+  // product over a dimmed copy of the same photo, so nothing gets cut off.
+  if (contain / cover >= 0.85) {
+    place(ctx, img, height, cover);
+  } else {
+    ctx.globalAlpha = 0.3;
+    place(ctx, img, height, cover);
+    ctx.globalAlpha = 1;
+    place(ctx, img, height, contain);
+  }
+  ctx.restore();
+}
+
 async function buildImage(p: Props["product"]) {
-  const W = 1080;
-  const H = 1920;
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
-  const font = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
-  const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, "#d9e9ff");
-  bg.addColorStop(1, "#f6f9fe");
-  ctx.fillStyle = bg;
+  // A long name takes a second line, and the photo gives up that space
+  ctx.font = `800 76px ${FONT}`;
+  const lines = wrap(ctx, p.name, 984, 2);
+  const extra = (lines.length - 1) * 84;
+  const photoHeight = 1400 - extra;
+
+  ctx.fillStyle = YELLOW;
   ctx.fillRect(0, 0, W, H);
 
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#0b1220";
-  ctx.font = `800 64px ${font}`;
-  ctx.fillText("Axion Gadgets", W / 2, 190);
-  ctx.fillStyle = "#1677ff";
-  ctx.font = `700 32px ${font}`;
-  ctx.fillText("ORIGINAL · TESTED · 7-DAY WARRANTY", W / 2, 250);
-
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.roundRect(60, 320, 960, 1300, 56);
-  ctx.fill();
-
-  const px = 100;
-  const py = 360;
-  const pw = 880;
-  const ph = 880;
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(px, py, pw, ph, 40);
-  ctx.clip();
   if (p.image) {
-    const img = await loadImage(p.image);
-    const scale = Math.max(pw / img.width, ph / img.height);
-    const w = img.width * scale;
-    const h = img.height * scale;
-    ctx.drawImage(img, px + (pw - w) / 2, py + (ph - h) / 2, w, h);
+    drawPhoto(ctx, await loadImage(p.image), photoHeight);
   } else {
-    ctx.fillStyle = "#e6f0ff";
-    ctx.fillRect(px, py, pw, ph);
+    ctx.fillStyle = BLACK;
+    ctx.fillRect(0, 0, W, photoHeight);
   }
-  ctx.restore();
 
-  // Condition badge
-  const badge = p.condition === "used" ? "USED" : "NEW";
-  ctx.fillStyle = "#f5a524";
+  // Brand tag
+  ctx.textAlign = "left";
+  ctx.font = `800 36px ${FONT}`;
+  ctx.fillStyle = BLACK;
   ctx.beginPath();
-  ctx.roundRect(130, 390, 190, 70, 35);
+  ctx.roundRect(48, 56, ctx.measureText("AXION GADGETS").width + 56, 78, 16);
   ctx.fill();
   ctx.fillStyle = "#ffffff";
-  ctx.font = `800 36px ${font}`;
-  ctx.fillText(badge, 225, 438);
+  ctx.fillText("AXION GADGETS", 76, 108);
 
-  // Name and price
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#0b1220";
-  ctx.font = `800 62px ${font}`;
-  const lines = wrap(ctx, p.name, 880, 2);
-  let y = 1330;
-  for (const line of lines) {
-    ctx.fillText(line, 100, y);
-    y += 76;
-  }
-  ctx.fillStyle = "#1677ff";
-  ctx.font = `800 96px ${font}`;
-  ctx.fillText(`₦${p.price.toLocaleString("en-NG")}`, 100, y + 50);
+  // Name
+  ctx.fillStyle = BLACK;
+  ctx.font = `800 76px ${FONT}`;
+  lines.forEach((line, i) => {
+    ctx.fillText(line, 48, photoHeight + 90 + i * 84, 984);
+  });
 
-  // Footer
+  ctx.font = `700 40px ${FONT}`;
+  ctx.fillText(p.condition === "used" ? "Used" : "Brand new", 48, 1550);
+
+  ctx.font = `900 144px ${FONT}`;
+  ctx.fillText(`₦${p.price.toLocaleString("en-NG")}`, 40, 1696, 990);
+
+  ctx.font = `700 38px ${FONT}`;
+  ctx.fillText(
+    `${POLICY.warrantyDays}-day warranty • Pickup in Ikeja`,
+    48,
+    1756,
+    984
+  );
+  ctx.fillText(`Delivery: ${AREAS}`, 48, 1804, 984);
+
+  // Call to action
+  ctx.fillStyle = BLACK;
+  ctx.beginPath();
+  ctx.roundRect(48, 1828, 984, 74, 18);
+  ctx.fill();
   ctx.textAlign = "center";
-  ctx.fillStyle = "#64748b";
-  ctx.font = `600 38px ${font}`;
-  ctx.fillText("Pickup in Ikeja or delivery · Pay securely online", W / 2, 1740);
-  ctx.fillStyle = "#0b1220";
-  ctx.font = `800 46px ${font}`;
-  ctx.fillText(window.location.host, W / 2, 1815);
+  ctx.fillStyle = YELLOW;
+  ctx.font = `800 40px ${FONT}`;
+  ctx.fillText("Reply to this status to order", W / 2, 1879);
 
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/jpeg", 0.92)
