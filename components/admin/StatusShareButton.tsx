@@ -24,147 +24,45 @@ function loadImage(src: string) {
   });
 }
 
-function wrap(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-  maxLines: number
-) {
-  const lines: string[] = [];
-  let line = "";
-  for (const word of text.split(" ")) {
-    const test = line ? `${line} ${word}` : word;
-    if (ctx.measureText(test).width > maxWidth && line) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = test;
-    }
-  }
-  if (line) lines.push(line);
-  return lines.slice(0, maxLines);
-}
-
 const W = 1080;
 const H = 1920;
-const YELLOW = "#ffc400";
-const BLACK = "#111111";
-const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
 // "Oyo (Ibadan)" becomes "Ibadan"
 const AREAS = DELIVERY_ZONES.map(
   (z) => z.label.match(/\((.+)\)/)?.[1] ?? z.label
 ).join(", ");
 
-// Draw a photo scaled around the centre of the top area
-function place(
-  ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
-  height: number,
-  scale: number
-) {
-  const w = img.width * scale;
-  const h = img.height * scale;
-  ctx.drawImage(img, (W - w) / 2, (height - h) / 2, w, h);
-}
-
-function drawPhoto(
-  ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
-  height: number
-) {
-  const cover = Math.max(W / img.width, height / img.height);
-  const contain = Math.min(W / img.width, height / img.height);
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, W, height);
-  ctx.clip();
-  ctx.fillStyle = BLACK;
-  ctx.fillRect(0, 0, W, height);
-
-  // Fill the space if that only trims the edges. Otherwise show the whole
-  // product over a dimmed copy of the same photo, so nothing gets cut off.
-  if (contain / cover >= 0.85) {
-    place(ctx, img, height, cover);
-  } else {
-    ctx.globalAlpha = 0.3;
-    place(ctx, img, height, cover);
-    ctx.globalAlpha = 1;
-    place(ctx, img, height, contain);
-  }
-  ctx.restore();
-}
-
+// The product photo filling a phone screen, with nothing written on it
 async function buildImage(p: Props["product"]) {
+  if (!p.image) throw new Error("This product has no photo");
+
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
 
-  // A long name takes a second line, and the photo gives up that space
-  ctx.font = `800 76px ${FONT}`;
-  const lines = wrap(ctx, p.name, 984, 2);
-  const extra = (lines.length - 1) * 84;
-  const photoHeight = 1400 - extra;
-
-  ctx.fillStyle = YELLOW;
-  ctx.fillRect(0, 0, W, H);
-
-  if (p.image) {
-    drawPhoto(ctx, await loadImage(p.image), photoHeight);
-  } else {
-    ctx.fillStyle = BLACK;
-    ctx.fillRect(0, 0, W, photoHeight);
-  }
-
-  // Brand tag
-  ctx.textAlign = "left";
-  ctx.font = `800 36px ${FONT}`;
-  ctx.fillStyle = BLACK;
-  ctx.beginPath();
-  ctx.roundRect(48, 56, ctx.measureText("AXION GADGETS").width + 56, 78, 16);
-  ctx.fill();
-  ctx.fillStyle = "#ffffff";
-  ctx.fillText("AXION GADGETS", 76, 108);
-
-  // Name
-  ctx.fillStyle = BLACK;
-  ctx.font = `800 76px ${FONT}`;
-  lines.forEach((line, i) => {
-    ctx.fillText(line, 48, photoHeight + 90 + i * 84, 984);
-  });
-
-  ctx.font = `700 40px ${FONT}`;
-  ctx.fillText(p.condition === "used" ? "Used" : "Brand new", 48, 1550);
-
-  ctx.font = `900 144px ${FONT}`;
-  ctx.fillText(`₦${p.price.toLocaleString("en-NG")}`, 40, 1696, 990);
-
-  ctx.font = `700 38px ${FONT}`;
-  ctx.fillText(
-    `${POLICY.warrantyDays}-day warranty • Pickup in Ikeja`,
-    48,
-    1756,
-    984
-  );
-  ctx.fillText(`Delivery: ${AREAS}`, 48, 1804, 984);
-
-  // Call to action
-  ctx.fillStyle = BLACK;
-  ctx.beginPath();
-  ctx.roundRect(48, 1828, 984, 74, 18);
-  ctx.fill();
-  ctx.textAlign = "center";
-  ctx.fillStyle = YELLOW;
-  ctx.font = `800 40px ${FONT}`;
-  ctx.fillText("Reply to this status to order", W / 2, 1879);
+  const img = await loadImage(p.image);
+  const scale = Math.max(W / img.width, H / img.height);
+  const w = img.width * scale;
+  const h = img.height * scale;
+  ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
 
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/jpeg", 0.92)
   );
   if (!blob) throw new Error("Could not create image");
   return blob;
+}
+
+// Everything the buyer reads goes here, ending with the link
+function buildCaption(p: Props["product"]) {
+  return [
+    `${p.name} (${p.condition === "used" ? "Used" : "Brand new"}) - ₦${p.price.toLocaleString("en-NG")}`,
+    `${POLICY.warrantyDays}-day warranty. Pickup in Ikeja or delivery to ${AREAS}.`,
+    "",
+    "Tap to see more and order 👇",
+    `${window.location.origin}/products/${p.slug}`,
+  ].join("\n");
 }
 
 export default function StatusShareButton({ product }: Props) {
@@ -174,26 +72,25 @@ export default function StatusShareButton({ product }: Props) {
   async function share() {
     setBusy(true);
     setMsg(null);
+    const text = buildCaption(product);
+    // Keep a copy to paste, in case WhatsApp drops the caption.
+    // Not awaited, so it can't delay or block the share.
+    navigator.clipboard?.writeText(text).catch(() => {});
     try {
       const blob = await buildImage(product);
       const file = new File([blob], `${product.slug}.jpg`, {
         type: "image/jpeg",
       });
-      const url = `${window.location.origin}/products/${product.slug}`;
-      const text = `${product.name} - ₦${product.price.toLocaleString(
-        "en-NG"
-      )}\nOrder here: ${url}`;
-
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], text });
-        setMsg("In WhatsApp, choose My status.");
+        setMsg("Choose My status. If the caption is empty, paste: it's copied.");
       } else {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
         a.download = `${product.slug}.jpg`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-        setMsg("Image saved. Open WhatsApp, then Status, and add it from your gallery.");
+        setMsg("Image saved. Add it to your Status, then paste the caption (copied).");
       }
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") {
