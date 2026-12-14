@@ -35,14 +35,14 @@ export default async function Home() {
       .select(fields)
       .eq("published", true)
       .order("created_at", { ascending: false })
-      .limit(30),
+      .limit(8),
     supabase
       .from("products")
       .select(fields, { count: "exact" })
       .eq("published", true)
       .gt("stock", 0)
       .order("created_at", { ascending: false })
-      .limit(39),
+      .limit(12),
     supabase
       .from("posts")
       .select("id, title, slug, excerpt, cover_image")
@@ -89,6 +89,39 @@ export default async function Home() {
         }}
       />
 
+      <section className="pt-8">
+        <p className="eyebrow">Delivery in Lagos, Ogun & Ibadan · Pickup in Ikeja</p>
+        <h1 className="mt-2 max-w-3xl text-3xl font-extrabold leading-[1.1] tracking-tight md:text-5xl">
+          Original gadgets, delivered in Lagos, Ogun and Ibadan.
+        </h1>
+        <p className="mt-4 max-w-xl text-lg text-[var(--muted)]">
+          iPhones, Samsung, laptops and more. Tested, with a 7-day warranty and
+          a real receipt.
+        </p>
+        <div className="mt-6 flex flex-wrap gap-2">
+          {[
+            "🚚 Delivery in Lagos, Ogun & Ibadan",
+            "🛡️ 7-day warranty",
+            "💳 Pay securely online",
+          ].map((t) => (
+            <span
+              key={t}
+              className="pill-soft !bg-white !text-[var(--ink)] shadow-sm"
+            >
+              {t}
+            </span>
+          ))}
+        </div>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link href="/products" className="btn-blue">
+            Shop gadgets
+          </Link>
+          <Link href="/blog" className="btn-white">
+            Buying guides
+          </Link>
+        </div>
+      </section>
+
       {trending.data && trending.data.length > 0 && (
         <section className="pt-8">
           <SectionHeading eyebrow="Live picks" title="Trending Now" pill="Hot" hot />
@@ -122,39 +155,6 @@ export default async function Home() {
         <div className="mt-6 text-center">
           <Link href="/products" className="btn-white">
             View all products
-          </Link>
-        </div>
-      </section>
-
-      <section className="pt-16">
-        <p className="eyebrow">Delivery in Lagos, Ogun & Ibadan · Pickup in Ikeja</p>
-        <h1 className="mt-2 max-w-3xl text-3xl font-extrabold leading-[1.1] tracking-tight md:text-5xl">
-          Original gadgets, delivered in Lagos, Ogun and Ibadan.
-        </h1>
-        <p className="mt-4 max-w-xl text-lg text-[var(--muted)]">
-          iPhones, Samsung, laptops and more. Tested, with a 7-day warranty and
-          a real receipt.
-        </p>
-        <div className="mt-6 flex flex-wrap gap-2">
-          {[
-            "🚚 Nationwide delivery",
-            "🛡️ 7-day warranty",
-            "💳 Pay securely online",
-          ].map((t) => (
-            <span
-              key={t}
-              className="pill-soft !bg-white !text-[var(--ink)] shadow-sm"
-            >
-              {t}
-            </span>
-          ))}
-        </div>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Link href="/products" className="btn-blue">
-            Shop gadgets
-          </Link>
-          <Link href="/blog" className="btn-white">
-            Buying guides
           </Link>
         </div>
       </section>
