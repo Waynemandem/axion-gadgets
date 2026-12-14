@@ -117,9 +117,16 @@ export default function ProductForm({ product }: { product?: ProductRow }) {
       published,
     };
 
-    const { error: saveError } = isEdit
+    let { error: saveError } = isEdit
       ? await supabase.from("products").update(values).eq("id", product!.id)
       : await supabase.from("products").insert(values);
+
+    // Two phones can share a name. For a new product, try slug-2, slug-3...
+    for (let n = 2; !isEdit && saveError?.code === "23505" && n <= 50; n++) {
+      ({ error: saveError } = await supabase
+        .from("products")
+        .insert({ ...values, slug: `${slug}-${n}` }));
+    }
 
     if (saveError) {
       setError(

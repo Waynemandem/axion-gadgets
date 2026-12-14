@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import ProductGallery from "@/components/ProductGallery";
 import AddToCartButton from "@/components/AddToCartButton";
 import ProductCard from "@/components/ProductCard";
+import AdminBar from "@/components/admin/AdminBar";
 
 
 
@@ -16,9 +17,16 @@ async function getProduct(slug: string) {
     .from("products")
     .select("*")
     .eq("slug", slug)
-    .eq("published", true)
     .maybeSingle();
   if (error) console.error("getProduct failed:", slug, error.message);
+
+  // Drafts are only visible to you when logged in
+  if (data && !data.published) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return null;
+  }
   return data;
 }
 
@@ -50,6 +58,10 @@ export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
   const product = await getProduct(slug);
   if (!product) notFound();
+
+  const {
+    data: { user },
+  } = await (await createClient()).auth.getUser();
 
   const inStock = product.stock > 0;
   let similar: any[] = [];
@@ -245,6 +257,24 @@ const shareLink = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
      </section>
       )}
 
+      {user && (
+        <>
+          {/* Space so the bar doesn't cover the bottom of the page */}
+          <div className="h-20" />
+          <AdminBar
+            product={{
+              id: product.id,
+              name: product.name,
+              slug: product.slug,
+              price: product.price,
+              stock: product.stock,
+              published: product.published,
+              condition: product.condition,
+              images,
+            }}
+          />
+        </>
+      )}
     </main>
   );
 }

@@ -13,7 +13,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     supabase
       .from("products")
       .select("slug, created_at")
-      .eq("published", true),
+      .eq("published", true)
+      .gt("stock", 0),
 
     supabase
       .from("posts")
